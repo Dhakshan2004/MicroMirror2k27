@@ -136,6 +136,24 @@ The production frontend is hosted on Netlify, the Express API on Render, and reg
 
 The API health check is available at `/api/health`. Production startup requires `MONGODB_URI`, `FRONTEND_URL`, and `ADMIN_ACCESS_CODE`.
 
+### Deploy both services on Railway
+
+Create two Railway services from this repository. Set each service's **Root Directory** to `buddy-on-demand-main`.
+
+1. **API service**
+   - Build command: `npm ci --include=dev && npm run server:build`
+   - Start command: `npm run server:start`
+   - Variables: `NODE_ENV=production`, `MONGODB_URI`, `ADMIN_ACCESS_CODE`, and a temporary `FRONTEND_URL` such as `https://placeholder.invalid`.
+   - Generate a public domain for the API. Set the health check path to `/api/health`.
+2. **Frontend service**
+   - Build command: `npm ci --include=dev && npm run build`
+   - Start command: `node .output/server/index.mjs`
+   - Variables: `RAILWAY_BUILD=true` and `VITE_API_BASE_URL=https://<api-domain>`.
+   - Generate a public domain for the frontend.
+3. After the frontend domain is generated, set the API service's `FRONTEND_URL` to that exact public origin (scheme and hostname, no path), then redeploy the API.
+
+Set `MONGODB_URI` only on the API service, using the Atlas database connection string. The frontend build embeds `VITE_API_BASE_URL`, so configure it before building or redeploying the frontend. Never put database credentials in frontend variables.
+
 ## Available Scripts
 
 ```bash
