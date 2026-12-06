@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { ArrowRight, CheckCircle2, Download, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Download, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EVENTS, MAX_EVENTS_PER_PARTICIPANT, REGISTRATION_FEE_INR } from '@/lib/events';
 import { apiUrl } from '@/lib/backend-api';
@@ -59,7 +59,6 @@ function RegistrationFormPage() {
   const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
   const [teamDetails, setTeamDetails] = useState<Record<string, TeamState>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [reviewMode, setReviewMode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentScreenshot, setPaymentScreenshot] = useState<File | null>(null);
   const [submittedRecord, setSubmittedRecord] = useState<RegistrationRecord | null>(null);
@@ -316,19 +315,6 @@ function RegistrationFormPage() {
     return nextErrors;
   };
 
-  const handleReview = () => {
-    const nextErrors = validateForm();
-    setErrors(nextErrors);
-    setReviewMode(Object.keys(nextErrors).length === 0);
-    if (Object.keys(nextErrors).length > 0) {
-      requestAnimationFrame(() => {
-        const summary = document.getElementById('registration-validation-summary');
-        summary?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        summary?.focus();
-      });
-    }
-  };
-
   const handleDownloadTicket = () => {
     if (ticketEligibility?.eligible && typeof window !== 'undefined') {
       window.print();
@@ -470,7 +456,6 @@ function RegistrationFormPage() {
         eligible: ticketResult.eligible,
         reasons: ticketResult.reasons,
       });
-      setReviewMode(false);
       setForm(initialForm);
       setSelectedEvents([]);
       setTeamDetails({});
@@ -530,9 +515,6 @@ function RegistrationFormPage() {
                   Download ticket
                 </button>
               ) : null}
-              <Link to="/admin" className="inline-flex items-center justify-center rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground hover:bg-primary/90">
-                Go to admin
-              </Link>
               <Link to="/events" className="inline-flex items-center justify-center rounded-full border border-border px-5 py-3 font-semibold text-foreground hover:border-primary/60">
                 Explore events
               </Link>
@@ -584,6 +566,22 @@ function RegistrationFormPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="registration-form space-y-8">
+          <section className="mx-auto w-full max-w-4xl overflow-hidden rounded-3xl border border-primary/30 bg-card shadow-[0_0_40px_rgba(147,51,234,0.15)]">
+            <div className="border-b border-primary/20 px-5 py-3">
+              <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">Registration Demo</h2>
+            </div>
+            <video
+              className="aspect-video w-full bg-black object-cover"
+              controls
+              playsInline
+              preload="metadata"
+              aria-label="Registration demo video"
+            >
+              <source src="/hero-video.mp4" type="video/mp4" />
+              Your browser does not support video playback.
+            </video>
+          </section>
+
           <div className="text-center">
             <p className="mb-3 text-sm font-semibold uppercase tracking-[0.28em] text-primary">
               Registration
@@ -888,6 +886,33 @@ function RegistrationFormPage() {
                     <p className="mt-3 text-sm text-muted-foreground">Scan to pay ₹{paymentAmount}</p>
                   </div>
 
+                  <section
+                    aria-labelledby="payment-screenshot-guidelines"
+                    className="mt-5 grid gap-4 rounded-2xl border border-primary/30 bg-primary/5 p-4 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:items-center"
+                  >
+                    <figure className="text-center">
+                      <figcaption className="mb-3 text-sm font-semibold text-foreground">
+                        Sample payment screenshot
+                      </figcaption>
+                      <img
+                        src="/payment-screenshot-sample.jpeg"
+                        alt="Example completed UPI payment screenshot showing the amount and transaction details"
+                        className="mx-auto max-h-[34rem] max-w-full rounded-xl object-contain"
+                      />
+                    </figure>
+                    <div className="rounded-xl border border-border bg-background/70 p-4">
+                      <h3 id="payment-screenshot-guidelines" className="font-semibold text-primary">
+                        Payment screenshot rules
+                      </h3>
+                      <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
+                        <li>Upload a clear screenshot similar to the sample, showing a completed payment.</li>
+                        <li>The paid amount must be clearly visible and match the amount shown above.</li>
+                        <li>The full 12-digit UTR / transaction ID must be clearly visible and match the number you enter.</li>
+                        <li>Do not crop, blur, or cover the amount or transaction details.</li>
+                      </ul>
+                    </div>
+                  </section>
+
                   <ul className="mt-5 space-y-2 text-sm text-muted-foreground">
                     <li>• Fee: ₹150 × {payableParticipantCount} participant{payableParticipantCount === 1 ? '' : 's'}.</li>
                     <li>• Each participant is charged once, even when they join both selected events.</li>
@@ -953,9 +978,6 @@ function RegistrationFormPage() {
                 <p className="text-sm text-primary">Your registration and payment screenshot are securely submitted for verification.</p>
               </div>
               <div className="flex flex-col gap-3 sm:flex-row">
-                <button type="button" onClick={handleReview} className="inline-flex items-center justify-center rounded-full border border-border px-5 py-3 font-semibold text-foreground hover:border-primary/60">
-                  Review Registration
-                </button>
                 <button type="submit" disabled={isSubmitting} className="inline-flex items-center justify-center rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-70">
                   {isSubmitting ? 'Submitting...' : 'Submit Registration'}
                 </button>
@@ -979,19 +1001,6 @@ function RegistrationFormPage() {
             ) : null}
 
             {errors['submit'] ? <p className="mt-4 text-sm text-red-400">{errors['submit']}</p> : null}
-
-            {reviewMode ? (
-              <div className="mt-5 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm text-muted-foreground">
-                <div className="mb-3 flex items-center gap-2 text-primary">
-                  <Sparkles className="h-4 w-4" />
-                  <span className="font-semibold text-white">Review summary</span>
-                </div>
-                <p><span className="font-semibold text-white">Lead:</span> {form.full_name} • {form.college_name}</p>
-                <p><span className="font-semibold text-white">Events:</span> {selectedEvents.map((eventId) => eventMap[eventId]?.title ?? '').filter(Boolean).join(', ') || 'No events selected'}</p>
-                <p><span className="font-semibold text-white">UTR:</span> {form.utr || 'Not entered'}</p>
-                <p><span className="font-semibold text-white">Payment screenshot:</span> {paymentScreenshot?.name ?? 'Not uploaded'}</p>
-              </div>
-            ) : null}
           </div>
         </form>
       )}

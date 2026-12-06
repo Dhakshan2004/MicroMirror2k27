@@ -10,7 +10,6 @@ const rules = [
   'The paper should contain 10-15 pages only.',
   'Participants should take 5-8 minutes for the explanation of their PPT.',
   'The paper should be submitted on or before 03/01/2027.',
-  'The abstract of the paper should be submitted on or before 14/12/2026.',
   'If two members are participating, both should be able to explain their topics.',
   'Marks will be awarded for the paper, explanation, and so on.',
 ];

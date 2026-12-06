@@ -490,6 +490,13 @@ function Index() {
               title="Requirements"
               description="Participants for technical events must bring their own laptops and necessary peripherals."
             />
+            <RuleCard
+              icon={CalendarCheck2}
+              iconTheme="from-amber-300/35 to-amber-600/10 text-amber-300 ring-amber-400/40 shadow-amber-500/10"
+              number="06"
+              title="No Spot Registration"
+              description="On-the-spot registrations will not be accepted. Please complete your registration in advance."
+            />
           </div>
         </section>
 
