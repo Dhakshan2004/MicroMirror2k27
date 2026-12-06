@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { env } from './env.js';
+import TemporaryPaymentProof from '../models/TemporaryPaymentProof.js';
 import { logger } from '../utils/logger.js';
 
 const DATABASE_STATE_MAP: Record<number, string> = {
@@ -66,6 +67,7 @@ export async function connectDatabase(): Promise<void> {
       serverSelectionTimeoutMS: 5000,
     });
 
+    await TemporaryPaymentProof.createIndexes();
     await migrateLegacyRegistrationIndexes();
     logger.info('MongoDB connection established successfully');
   } catch (error) {

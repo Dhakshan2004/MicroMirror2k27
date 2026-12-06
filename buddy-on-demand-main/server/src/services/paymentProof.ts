@@ -7,6 +7,7 @@ import type { PaymentProofOcrStatus } from '../types/registration.js';
 import { REGISTRATION_FEE_INR } from './registrationPricing.js';
 
 export const MAX_PAYMENT_PROOF_BYTES = 5 * 1024 * 1024;
+export const PAYMENT_PROOF_REVIEW_RETENTION_DAYS = 30;
 const largestEventRosters = Object.values(EVENT_RULES)
   .map((event) => event.maxMembers)
   .sort((first, second) => second - first)

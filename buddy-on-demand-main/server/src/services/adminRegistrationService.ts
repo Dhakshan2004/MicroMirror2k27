@@ -1,4 +1,5 @@
 import Registration from '../models/Registration.js';
+import TemporaryPaymentProof from '../models/TemporaryPaymentProof.js';
 import type { RegistrationStatus } from '../types/registration.js';
 
 interface ListRegistrationsFilters {
@@ -63,6 +64,27 @@ export async function listAdminRegistrations(filters: ListRegistrationsFilters) 
   }
 
   const registrations = await Registration.find(query).sort({ createdAt: -1 }).lean();
+  const registrationIds = registrations.map((registration) => String(registration.registrationId));
+  const documentIds = registrations.map((registration) => registration._id);
+  const [temporaryProofs, legacyProofRegistrations] = registrations.length > 0
+    ? await Promise.all([
+        TemporaryPaymentProof.find({
+          registrationId: { $in: registrationIds },
+          expiresAt: { $gt: new Date() },
+        }).select('registrationId').lean(),
+        Registration.find({
+          _id: { $in: documentIds },
+          'payment.proof.image': { $exists: true },
+        }).select('_id').lean(),
+      ])
+    : [[], []];
+  const registrationsWithScreenshots = new Set([
+    ...temporaryProofs.map((proof) => String(proof.registrationId)),
+    ...legacyProofRegistrations.flatMap((registration) => {
+      const match = registrations.find((candidate) => String(candidate._id) === String(registration._id));
+      return match ? [String(match.registrationId)] : [];
+    }),
+  ]);
 
   return registrations.map((registration) => {
     const participant = registration.leadParticipant as unknown as Record<string, unknown> | undefined;
@@ -92,6 +114,7 @@ export async function listAdminRegistrations(filters: ListRegistrationsFilters) 
                 ? proof['paymentDateTime']
                 : null,
               contentType: String(proof['contentType'] ?? ''),
+              hasScreenshot: registrationsWithScreenshots.has(String(registration.registrationId)),
             }
           : null,
       },
@@ -108,17 +131,35 @@ export async function getAdminPaymentProof(id: string) {
   const registration = await Registration.findById(id)
     .select('+payment.proof.image')
     .exec();
-  const proof = registration?.payment?.proof;
+  const legacyImage = registration?.payment?.proof?.image;
+
+  if (!registration) {
+    const error = new Error('Payment screenshot not found');
+    (error as Error & { statusCode?: number }).statusCode = 404;
+    throw error;
+  }
+
+  if (legacyImage) {
+    return {
+      image: legacyImage,
+      contentType: registration.payment.proof?.contentType ?? 'application/octet-stream',
+    };
+  }
+
+  const proof = await TemporaryPaymentProof.findOne({
+    registrationId: registration.registrationId,
+    expiresAt: { $gt: new Date() },
+  }).select('+image').exec();
 
   if (!proof?.image) {
-    const error = new Error('Payment screenshot not found');
+    const error = new Error('Payment screenshot not found or its review retention period has expired');
     (error as Error & { statusCode?: number }).statusCode = 404;
     throw error;
   }
 
   return {
     image: proof.image,
-    contentType: proof.contentType ?? 'application/octet-stream',
+    contentType: proof.contentType,
   };
 }
 

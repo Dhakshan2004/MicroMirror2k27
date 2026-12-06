@@ -34,7 +34,9 @@ type AdminRegistration = {
       ocrStatus: 'match' | 'mismatch' | 'unreadable';
       extractedUtrs: string[];
       extractedAmounts: number[];
+      paymentDateTime: string | null;
       contentType: string;
+      hasScreenshot: boolean;
     } | null;
   };
   status: 'pending' | 'approved' | 'rejected';
@@ -183,7 +185,9 @@ function AdminPage() {
                   ocrStatus: registration.payment.proof.ocrStatus,
                   extractedUtrs: registration.payment.proof.extractedUtrs,
                   extractedAmounts: registration.payment.proof.extractedAmounts ?? [],
+                  paymentDateTime: registration.payment.proof.paymentDateTime ?? null,
                   contentType: registration.payment.proof.contentType,
+                  hasScreenshot: registration.payment.proof.hasScreenshot ?? false,
                 }
               : null,
           },
@@ -906,14 +910,19 @@ function AdminPage() {
                                 {item.payment.proof.extractedAmounts.length > 0 ? (
                                   <div>Detected amounts: ₹{item.payment.proof.extractedAmounts.join(', ₹')}</div>
                                 ) : null}
+                                <div>Payment date/time: {item.payment.proof.paymentDateTime ?? 'Not detected'}</div>
                                 <div>Payment: {item.payment.status}</div>
-                                <button
-                                  type="button"
-                                  onClick={() => handleViewPaymentProof(item)}
-                                  className="text-primary underline-offset-2 hover:underline"
-                                >
-                                  View screenshot
-                                </button>
+                                {item.payment.proof.hasScreenshot ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleViewPaymentProof(item)}
+                                    className="text-primary underline-offset-2 hover:underline"
+                                  >
+                                    View screenshot (temporary review copy)
+                                  </button>
+                                ) : (
+                                  <div>Screenshot not retained</div>
+                                )}
                                 {item.payment.status === 'pending' ? (
                                   <div className="flex flex-wrap gap-2">
                                     <button

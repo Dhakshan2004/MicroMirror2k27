@@ -1,9 +1,14 @@
 import Counter from '../models/Counter.js';
 import Registration from '../models/Registration.js';
+import TemporaryPaymentProof from '../models/TemporaryPaymentProof.js';
 import { registrationRequestSchema } from '../schemas/registration.js';
 import type { RegistrationRequest, RegistrationSubmissionResponse } from '../types/registration.js';
 import { logger } from '../utils/logger.js';
-import { getTicketEligibility, readPaymentProof } from './paymentProof.js';
+import {
+  getTicketEligibility,
+  PAYMENT_PROOF_REVIEW_RETENTION_DAYS,
+  readPaymentProof,
+} from './paymentProof.js';
 import { calculateRegistrationAmount } from './registrationPricing.js';
 
 const REGISTRATION_COUNTER_ID = 'registration';
@@ -55,44 +60,71 @@ export async function createRegistration(
   }
   const ticket = getTicketEligibility(proofOcr, parsedInput.payment.utrNumber, paymentAmount);
 
-  const registration = await Registration.create({
-    registrationId,
-    leadParticipant: {
-      ...parsedInput.leadParticipant,
-      fullName: parsedInput.leadParticipant.fullName.trim(),
-      college: parsedInput.leadParticipant.college.trim(),
-      department: parsedInput.leadParticipant.department.trim(),
-      year: parsedInput.leadParticipant.year.trim(),
-      mobile: parsedInput.leadParticipant.mobile.trim(),
-      email: parsedInput.leadParticipant.email.trim().toLowerCase(),
-      foodPreference: parsedInput.leadParticipant.foodPreference,
-    },
-    events: parsedInput.events.map((event) => ({
-      category: event.category,
-      eventName: event.eventName.trim(),
-      teamName: event.teamName.trim(),
-      members: event.members.map((member) => ({
-        name: member.name.trim(),
-        role: member.role,
-        foodPreference: member.foodPreference,
-      })),
-    })),
-    payment: {
-      amount: paymentAmount,
-      utrNumber: parsedInput.payment.utrNumber,
-      status: 'pending',
-      proof: {
-        image: paymentProofImage,
-        contentType: paymentProofContentType,
-        ocrStatus: proofOcr.status,
-        extractedUtrs: proofOcr.extractedUtrs,
-        extractedAmounts: proofOcr.extractedAmounts,
-        paymentDateTime: proofOcr.paymentDateTime,
-        uploadedAt: new Date(),
+  const shouldRetainProof = proofOcr.status !== 'match';
+  if (shouldRetainProof) {
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + PAYMENT_PROOF_REVIEW_RETENTION_DAYS);
+    await TemporaryPaymentProof.create({
+      registrationId,
+      image: paymentProofImage,
+      contentType: paymentProofContentType,
+      expiresAt,
+    });
+  }
+
+  let registration;
+  try {
+    registration = await Registration.create({
+      registrationId,
+      leadParticipant: {
+        ...parsedInput.leadParticipant,
+        fullName: parsedInput.leadParticipant.fullName.trim(),
+        college: parsedInput.leadParticipant.college.trim(),
+        department: parsedInput.leadParticipant.department.trim(),
+        year: parsedInput.leadParticipant.year.trim(),
+        mobile: parsedInput.leadParticipant.mobile.trim(),
+        email: parsedInput.leadParticipant.email.trim().toLowerCase(),
+        foodPreference: parsedInput.leadParticipant.foodPreference,
       },
-    },
-    status: 'pending',
-  });
+      events: parsedInput.events.map((event) => ({
+        category: event.category,
+        eventName: event.eventName.trim(),
+        teamName: event.teamName.trim(),
+        members: event.members.map((member) => ({
+          name: member.name.trim(),
+          role: member.role,
+          foodPreference: member.foodPreference,
+        })),
+      })),
+      payment: {
+        amount: paymentAmount,
+        utrNumber: parsedInput.payment.utrNumber,
+        status: 'pending',
+        proof: {
+          contentType: paymentProofContentType,
+          ocrStatus: proofOcr.status,
+          extractedUtrs: proofOcr.extractedUtrs,
+          extractedAmounts: proofOcr.extractedAmounts,
+          paymentDateTime: proofOcr.paymentDateTime,
+          uploadedAt: new Date(),
+        },
+      },
+      status: 'pending',
+    });
+  } catch (error) {
+    if (shouldRetainProof) {
+      try {
+        await TemporaryPaymentProof.deleteOne({ registrationId });
+      } catch (cleanupError) {
+        logger.error('Failed to clean up temporary payment screenshot after registration failed.', {
+          registrationId,
+          message: cleanupError instanceof Error ? cleanupError.message : 'Unknown cleanup error',
+        });
+      }
+    }
+
+    throw error;
+  }
 
   return {
     registrationId: registration.registrationId,

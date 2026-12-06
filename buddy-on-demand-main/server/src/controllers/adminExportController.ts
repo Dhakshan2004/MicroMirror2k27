@@ -100,7 +100,8 @@ export const exportRegistrationsPdf = async (
     const registrationsMissingPaymentTime = registrations.filter(
       (registration) =>
         registration.payment.proof &&
-        !registration.payment.proof.paymentDateTime,
+        !registration.payment.proof.paymentDateTime &&
+        registration.payment.proof.hasScreenshot,
     );
     const paymentDateTimesByRegistrationId = new Map<string, string>();
 

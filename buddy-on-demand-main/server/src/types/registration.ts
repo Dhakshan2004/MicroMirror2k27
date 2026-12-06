@@ -5,13 +5,14 @@ export type TeamRole = 'Lead' | 'Member';
 export type PaymentProofOcrStatus = 'match' | 'mismatch' | 'unreadable';
 
 export interface PaymentProof {
-  image: Buffer;
+  image?: Buffer;
   contentType: 'image/jpeg' | 'image/png' | 'image/webp';
   ocrStatus: PaymentProofOcrStatus;
   extractedUtrs: string[];
   extractedAmounts: number[];
   paymentDateTime?: string | null;
   uploadedAt: Date;
+  hasScreenshot?: boolean;
 }
 
 export interface Participant {

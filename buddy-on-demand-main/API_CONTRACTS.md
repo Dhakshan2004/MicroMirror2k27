@@ -54,7 +54,7 @@ This document describes the implemented registration API, its validation rules, 
 - Public clients are not allowed to set approval or payment verification status.
 - `payment.amount` is calculated by the backend as ₹150 per unique participant name across all selected event rosters. A participant listed in both events is charged once.
 - `payment.utrNumber` is validated as exactly 12 digits.
-- A payment screenshot is required (JPEG, PNG, or WebP; maximum 5 MB). The backend stores it with the registration and compares the OCR-detected 12-digit reference and amount with the entered UTR and calculated fee.
+- A payment screenshot is required (JPEG, PNG, or WebP; maximum 5 MB). The backend compares the OCR-detected 12-digit reference and amount with the entered UTR and calculated fee. Images with matching OCR are discarded after processing; unreadable or mismatched images are retained temporarily for up to 30 days for admin review. OCR metadata, including detected UTRs, amounts, and payment date/time, is stored with the registration.
 - OCR match, mismatch, or unreadable results are review signals only. Payment status remains `pending` until an administrator verifies the transaction against trusted payment records.
 - A registration may include a maximum of two selected events.
 - Every selected event requires a team name and at least one member.
@@ -237,8 +237,8 @@ export interface AdminRegistrationResponse {
 - Content type: `multipart/form-data`
 - Fields: `registration` (JSON containing `leadParticipant`, `events`, and `payment.utrNumber`) and `paymentScreenshot` (JPEG, PNG, or WebP, up to 5 MB)
 - Server-controlled values: `registrationId`, `status`, `payment.amount`, `payment.status`, `createdAt`, `updatedAt`
-- The server compares the OCR-detected UTR and amount with the submitted UTR and calculated fee. The submission response includes `ticket.eligible` and `ticket.reasons`; a ticket is available only when both checks match. The admin registration listing includes `payment.proof.ocrStatus` (`match`, `mismatch`, or `unreadable`) and detected UTRs and amounts. `match` requires both values to match; OCR does not independently verify a payment.
-- Administrators can view the private screenshot with `GET /api/admin/registrations/{id}/payment-proof`.
+- The server compares the OCR-detected UTR and amount with the submitted UTR and calculated fee. The submission response includes `ticket.eligible` and `ticket.reasons`; a ticket is available only when both checks match. The admin registration listing includes `payment.proof.ocrStatus` (`match`, `mismatch`, or `unreadable`), detected UTRs and amounts, extracted `paymentDateTime`, and whether a screenshot is still available. `match` requires both values to match; OCR does not independently verify a payment.
+- Administrators can view a private screenshot with `GET /api/admin/registrations/{id}/payment-proof` only when it is still retained for review; temporary review images expire after 30 days. Older registrations that already contain an embedded screenshot remain readable.
 - Administrators record independent transaction verification with `PATCH /api/admin/registrations/{id}/payment-status` and a JSON body containing `status: "verified"` or `"rejected"`. This is separate from registration approval.
 
 The `registration` form field contains:

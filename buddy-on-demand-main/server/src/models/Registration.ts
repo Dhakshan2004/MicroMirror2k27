@@ -47,7 +47,7 @@ const eventSchema = new Schema(
 
 const paymentProofSchema = new Schema(
   {
-    image: { type: Buffer, required: true, select: false },
+    image: { type: Buffer, select: false },
     contentType: { type: String, enum: ['image/jpeg', 'image/png', 'image/webp'], required: true },
     ocrStatus: { type: String, enum: ['match', 'mismatch', 'unreadable'], required: true },
     extractedUtrs: { type: [String], default: [] },
