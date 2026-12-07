@@ -131,7 +131,7 @@ The production frontend is hosted on Netlify, the Express API on Render, and reg
 
 1. Create the Netlify site and note its `netlify.app` origin. The first build will stop until the API URL is configured.
 2. Deploy the API using the repository-root `render.yaml` Blueprint. Set `MONGODB_URI` to the MongoDB Atlas connection string, `ADMIN_ACCESS_CODE` to a strong private value, and `FRONTEND_URL` to the Netlify site origin.
-3. In Netlify's environment variables, set `VITE_API_BASE_URL` to the deployed Render API origin, such as `https://your-api.onrender.com`, then deploy again.
+3. Set `VITE_API_BASE_URL` to the deployed API origin (scheme and hostname, no path) in Netlify's Production build environment. Set it for Deploy Previews too if you use them. Then redeploy; the URL is embedded at build time.
 4. Keep `.env` local. Do not commit it or enter secrets into the frontend environment; `VITE_*` variables are included in browser code.
 
 The API health check is available at `/api/health`. Production startup requires `MONGODB_URI`, `FRONTEND_URL`, and `ADMIN_ACCESS_CODE`.
